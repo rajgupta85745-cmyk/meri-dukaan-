@@ -6,45 +6,97 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My Shop</title>
 <style>
-body{font-family:system-ui,sans-serif;background:#f3f6f4;color:#142a22;margin:0;padding:24px 16px}
-main{max-width:400px;margin:auto}
-input,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;margin-top:10px;border-radius:8px;border:1px solid #bccdc4}
-button{background:#0b7a53;color:#fff;border:0;font-weight:700}
-#lang{width:auto;display:block;margin:0 0 0 auto;padding:8px 14px}
+body{font-family:system-ui,sans-serif;background:#f3f6f4;color:#142a22;margin:0;padding:20px 16px}
+main{max-width:440px;margin:auto}
+input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;margin-top:8px;border-radius:8px;border:1px solid #bccdc4}
+button{background:#0b7a53;color:#fff;border:0;font-weight:700;cursor:pointer}
+#lang{width:auto;display:block;margin:0 0 0 auto;padding:6px 12px}
 #msg,#smsg{font-weight:600;white-space:pre-line}
 [hidden]{display:none!important}
 .card{background:#fff;border:1px solid #d3dfd8;border-radius:8px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
-.low{color:#a84300}.card button{width:auto;margin-right:8px;padding:8px 16px}
-label{display:block;margin-top:10px}label input{margin-top:2px}
+.low{color:#a84300;font-weight:600}
+.btn-row{display:flex;gap:8px;margin-top:8px}
+.btn-row button{width:auto;padding:8px 14px}
+.btn-sale{background:#185a9d}
+.btn-del{background:#b02a37}
+label{display:block;margin-top:10px;font-size:0.95rem;font-weight:600}
+.tabs{display:flex;gap:8px;margin:16px 0}
+.tabs button{flex:1;background:#e2ece7;color:#142a22;padding:10px;border-radius:6px;border:none}
+.tabs button.active{background:#0b7a53;color:#fff}
+.total-box{background:#e7f3ee;padding:12px;border-radius:8px;margin-top:12px;font-size:1.1rem;font-weight:bold}
 </style>
 </head>
 <body>
 <main>
 <button type="button" id="lang">हिंदी</button>
 <h1 data-t="title">My Shop</h1>
+
 <form id="login">
   <input id="email" type="email" data-p="email" placeholder="Email" autocomplete="username" required>
   <input id="pass" type="password" data-p="pass" placeholder="Password" autocomplete="current-password" required>
   <button id="go" data-t="login" disabled>Login</button>
 </form>
+
 <p id="msg" role="status">Loading…</p>
+
 <section id="shop" hidden>
+  <div class="tabs">
+    <button type="button" id="tabSale" class="active" data-t="tabSale">बिक्री (Sale)</button>
+    <button type="button" id="tabStock" data-t="tabStock">स्टॉक (Stock)</button>
+  </div>
+
   <p id="smsg" role="status"></p>
-  <form id="item" hidden>
-    <h2 id="ftitle" data-t="add">Add new item</h2>
-    <label><span data-t="name">Item name</span><input id="iname" maxlength="60" required></label>
-    <label><span data-t="price">Selling price (₹)</span><input id="iprice" type="number" min="0" step="0.01" inputmode="decimal" required></label>
-    <label><span data-t="qty">Stock (whole pieces)</span><input id="iqty" type="number" min="0" step="1" inputmode="numeric" required></label>
-    <label><span data-t="min">Low stock warning at</span><input id="imin" type="number" min="0" step="1" inputmode="numeric" value="5" required></label>
-    <button id="isave" data-t="save">Save</button>
-    <button type="button" id="icancel" data-t="cancel" hidden>Cancel</button>
+
+  <!-- बिक्री दर्ज करने का फॉर्म -->
+  <form id="saleForm">
+    <h2 data-t="newSale">नई बिक्री (New Sale)</h2>
+    <label><span data-t="selectItem">सामान चुनें</span>
+      <select id="saleItem" required></select>
+    </label>
+    <label><span data-t="qty">मात्रा (Quantity)</span>
+      <input id="saleQty" type="number" min="1" step="1" inputmode="numeric" value="1" required>
+    </label>
+    <div class="total-box">
+      <span data-t="total">कुल योग</span>: ₹<span id="saleTotal">0</span>
+    </div>
+    <label><span data-t="payMethod">भुगतान का माध्यम</span>
+      <select id="payMode" required>
+        <option value="cash" data-t="optCash">नकद (Cash)</option>
+        <option value="upi" data-t="optUpi">UPI / ऑनलाइन</option>
+        <option value="udhaar" data-t="optUdhaar">उधार (Khata / Udhaar)</option>
+      </select>
+    </label>
+    <div id="udhaarFields" hidden>
+      <label><span data-t="cName">ग्राहक का नाम</span>
+        <input id="cName" maxlength="50" placeholder="Customer Name">
+      </label>
+      <label><span data-t="cPhone">फ़ोन नंबर (वैकल्पिक)</span>
+        <input id="cPhone" type="tel" maxlength="15" placeholder="Phone Number">
+      </label>
+    </div>
+    <button id="saleSave" data-t="confirmSale">बिक्री दर्ज करें</button>
   </form>
-  <h2 data-t="stock">Stock</h2>
-  <input id="find" data-p="find" placeholder="Search items">
-  <div id="list"></div>
+
+  <!-- स्टॉक मैनेजमेंट (Owner के लिए) -->
+  <section id="stockSection" hidden>
+    <form id="item" hidden>
+      <h2 id="ftitle" data-t="add">Add new item</h2>
+      <label><span data-t="name">Item name</span><input id="iname" maxlength="60" required></label>
+      <label><span data-t="price">Selling price (₹)</span><input id="iprice" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      <label><span data-t="qty">Stock (whole pieces)</span><input id="iqty" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label><span data-t="min">Low stock warning at</span><input id="imin" type="number" min="0" step="1" inputmode="numeric" value="5" required></label>
+      <button id="isave" data-t="save">Save</button>
+      <button type="button" id="icancel" data-t="cancel" hidden>Cancel</button>
+    </form>
+    <h2 data-t="stock">Stock</h2>
+    <input id="find" data-p="find" placeholder="Search items">
+    <div id="list"></div>
+  </section>
 </section>
+
 <button id="out" data-t="logout" hidden>Logout</button>
 </main>
+
 <script type="module">
 const $ = id => document.getElementById(id);
 const T = {
@@ -55,23 +107,34 @@ const T = {
   logout: ['Logout', 'लॉगआउट'],
   loading: ['Loading…', 'ऐप लोड हो रहा है…'],
   logging: ['Logging in…', 'लॉगिन हो रहा है…'],
-  loginFail: ['Login failed. Check email, password and internet.', 'लॉगिन नहीं हुआ। ईमेल, पासवर्ड और इंटरनेट जाँचिए।'],
-  checking: ['Checking your details…', 'आपकी जानकारी जाँच रहे हैं…'],
-  denied: ['This ID does not have permission. Check the users record in Firestore.', 'इस ID को अनुमति नहीं मिली। Firestore में users वाला रिकॉर्ड जाँचिए।'],
+  loginFail: ['Login failed. Check email, password and internet.', 'लॉगिन नहीं हुआ।'],
+  checking: ['Checking details…', 'जानकारी जाँच रहे हैं…'],
+  denied: ['Permission denied.', 'अनुमति नहीं मिली।'],
   owner: ['You are the Owner.', 'आप Owner हैं।'],
   staff: ['You are Staff.', 'आप स्टाफ़ हैं।'],
   welcome: ['Welcome', 'स्वागत है'],
-  infoFail: ['Could not get your details. Check rules, record and internet.', 'जानकारी नहीं मिली। नियम, रिकॉर्ड और इंटरनेट जाँचिए।'],
-  appFail: ['App did not load. Check internet and reopen the page.', 'ऐप लोड नहीं हुआ। इंटरनेट जाँचकर पेज दोबारा खोलिए।'],
+  tabSale: ['New Sale', 'नई बिक्री'],
+  tabStock: ['Stock', 'स्टॉक'],
+  newSale: ['New Sale', 'सामान बेचें'],
+  selectItem: ['Select Item', 'सामान चुनें'],
+  payMethod: ['Payment Method', 'भुगतान का तरीका'],
+  optCash: ['Cash (नकद)', 'नकद (Cash)'],
+  optUpi: ['UPI / Online', 'UPI / ऑनलाइन'],
+  optUdhaar: ['Udhaar (Credit)', 'उधार (खाता)'],
+  cName: ['Customer Name', 'ग्राहक का नाम'],
+  cPhone: ['Customer Phone', 'ग्राहक का फ़ोन'],
+  total: ['Total', 'कुल रकम'],
+  confirmSale: ['Complete Sale', 'बिक्री पूरी करें'],
+  saleSuccess: ['Sale recorded successfully! ✅', 'बिक्री दर्ज हो गई! ✅'],
   add: ['Add new item', 'नया सामान जोड़ें'],
   edit: ['Edit item', 'सामान बदलें'],
   name: ['Item name', 'सामान का नाम'],
   price: ['Selling price (₹)', 'बेचने का भाव (₹)'],
-  qty: ['Stock (whole pieces)', 'स्टॉक (पूरे नग)'],
-  min: ['Low stock warning at', 'कम स्टॉक की चेतावनी'],
+  qty: ['Stock (Quantity)', 'मात्रा / नग'],
+  min: ['Low stock warning', 'कम स्टॉक चेतावनी'],
   save: ['Save', 'सेव करें'],
   cancel: ['Cancel', 'रद्द करें'],
-  stock: ['Stock', 'स्टॉक'],
+  stock: ['Current Stock', 'उपलब्ध स्टॉक'],
   find: ['Search items', 'सामान खोजें'],
   rate: ['Price', 'भाव'],
   left: ['Left', 'बचा'],
@@ -81,42 +144,41 @@ const T = {
   sure: ['Confirm delete?', 'पक्का हटाएँ?'],
   deleted: ['Item deleted.', 'सामान हट गया।'],
   delFail: ['Could not delete.', 'हटा नहीं पाए।'],
-  none: ['No matching item.', 'ऐसा कोई सामान नहीं मिला।'],
-  empty: ['No items yet.', 'सूची में अभी कोई सामान नहीं है।'],
-  needName: ['Enter the item name.', 'सामान का नाम लिखिए।'],
-  dup: ['This item already exists. Use Edit in the list.', 'यह सामान पहले से है। सूची में "बदलें" दबाइए।'],
+  none: ['No matching item.', 'सामान नहीं मिला।'],
+  empty: ['No items yet.', 'कोई सामान नहीं है।'],
+  needName: ['Enter item name.', 'सामान का नाम लिखें।'],
+  dup: ['Item already exists.', 'सामान पहले से मौजूद है।'],
   saving: ['Saving…', 'सेव हो रहा है…'],
   saved: ['Saved ✅', 'सेव हो गया ✅'],
-  changed: ['Stock changed meanwhile. Press Cancel, then Edit again.', 'इस बीच स्टॉक बदल गया है। रद्द करके दोबारा "बदलें" दबाइए।'],
-  saveFail: ['Not saved.', 'सेव नहीं हुआ।'],
-  stockLoading: ['Loading stock…', 'स्टॉक लोड हो रहा है…'],
-  stockFail: ['Stock did not load.', 'स्टॉक लोड नहीं हुआ।'],
+  changed: ['Stock changed meanwhile.', 'स्टॉक में बदलाव हो गया।'],
+  saveFail: ['Failed to save.', 'सेव नहीं हुआ।'],
+  outOfStock: ['Not enough stock!', 'पर्याप्त स्टॉक नहीं है!'],
+  needCustomer: ['Customer name required for Udhaar.', 'उधार के लिए ग्राहक का नाम ज़रूरी है।']
 };
+
 let lang = 'en';
 try { if (localStorage.getItem('lang') === 'hi') lang = 'hi'; } catch (e) {}
-const tr = k => T[k][lang === 'hi' ? 1 : 0];
-const shownMsg = {};
-const put = (id, make) => { shownMsg[id] = make; $(id).textContent = make(); };
-const msg = (k, code) => put('msg', () => k ? tr(k) + (code ? '\n(' + code + ')' : '') : '');
+const tr = k => T[k] ? T[k][lang === 'hi' ? 1 : 0] : k;
+const put = (id, fn) => { $(id).textContent = fn(); };
+const msg = (k, code) => put('msg', () => k ? tr(k) + (code ? ' (' + code + ')' : '') : '');
 const say = (k, code) => put('smsg', () => k ? tr(k) + (code ? ' (' + code + ')' : '') : '');
-let redraw = () => {}, formTitle = 'add';
+
 function applyLang() {
   document.documentElement.lang = lang;
   document.title = tr('title');
   $('lang').textContent = lang === 'en' ? 'हिंदी' : 'English';
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = tr(e.dataset.t));
   document.querySelectorAll('[data-p]').forEach(e => e.placeholder = tr(e.dataset.p));
-  $('ftitle').textContent = tr(formTitle);
-  for (const id in shownMsg) $(id).textContent = shownMsg[id]();
-  redraw();
+  updateSaleTotal();
 }
 $('lang').onclick = () => {
   lang = lang === 'en' ? 'hi' : 'en';
   try { localStorage.setItem('lang', lang); } catch (e) {}
   applyLang();
 };
+
 applyLang();
-msg('loading');
+
 try {
   const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const [A, B, F] = await Promise.all(['app','auth','firestore'].map(n => import(base + 'firebase-' + n + '.js')));
@@ -132,79 +194,197 @@ try {
   $('go').disabled = false;
   msg('');
 
+  // Tabs Switch
+  $('tabSale').onclick = () => {
+    $('tabSale').classList.add('active'); $('tabStock').classList.remove('active');
+    $('saleForm').hidden = false; $('stockSection').hidden = true;
+  };
+  $('tabStock').onclick = () => {
+    $('tabStock').classList.add('active'); $('tabSale').classList.remove('active');
+    $('stockSection').hidden = false; $('saleForm').hidden = true;
+  };
+
+  $('payMode').onchange = () => {
+    const isUdhaar = $('payMode').value === 'udhaar';
+    $('udhaarFields').hidden = !isUdhaar;
+    $('cName').required = isUdhaar;
+  };
+
   $('login').onsubmit = async e => {
     e.preventDefault();
     msg('logging');
     try {
       await B.signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
       $('pass').value = '';
-    } catch (err) {
-      msg('loginFail', err.code);
-    }
+    } catch (err) { msg('loginFail', err.code); }
   };
   $('out').onclick = () => B.signOut(auth);
 
   let items = [], stop = null, role = '', editing = null, askDel = null;
-  const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
-  const button = (text, fn) => { const b = make('button', text); b.type = 'button'; b.onclick = fn; return b; };
-  const reset = () => { editing = null; $('item').reset(); formTitle = 'add'; $('ftitle').textContent = tr(formTitle); $('icancel').hidden = true; };
-  $('icancel').onclick = reset;
 
-  function render() {
+  function updateSaleTotal() {
+    const pid = $('saleItem').value;
+    const item = items.find(i => i.id === pid);
+    const qty = Number($('saleQty').value) || 0;
+    $('saleTotal').textContent = item ? (item.price * qty).toFixed(2) : '0';
+  }
+  $('saleItem').onchange = updateSaleTotal;
+  $('saleQty').oninput = updateSaleTotal;
+
+  function renderSaleDropdown() {
+    const sel = $('saleItem');
+    const cur = sel.value;
+    sel.innerHTML = '';
+    items.forEach(i => {
+      const opt = document.createElement('option');
+      opt.value = i.id;
+      opt.textContent = `${i.name} — ₹${i.price} (उपलब्ध: ${i.qty})`;
+      if (i.qty <= 0) opt.disabled = true;
+      sel.appendChild(opt);
+    });
+    if (cur && items.some(i => i.id === cur)) sel.value = cur;
+    updateSaleTotal();
+  }
+
+  function renderStock() {
     const q = $('find').value.trim().toLowerCase();
     const shown = items.filter(i => String(i.name).toLowerCase().includes(q));
     $('list').replaceChildren(...shown.map(i => {
-      const card = make('div', '', 'card');
-      card.append(make('strong', i.name),
-        make('div', tr('rate') + ': ₹' + i.price + ' · ' + tr('left') + ': ' + i.qty + (i.qty <= i.min ? ' · ' + tr('low') : ''), i.qty <= i.min ? 'low' : ''));
-      if (role === 'owner') card.append(
-        button(tr('change'), () => {
+      const card = document.createElement('div'); card.className = 'card';
+      const info = document.createElement('div');
+      info.innerHTML = `<strong>${i.name}</strong><br>${tr('rate')}: ₹${i.price} · ${tr('left')}: ${i.qty}` + (i.qty <= i.min ? ` · <span class="low">${tr('low')}</span>` : '');
+      card.appendChild(info);
+
+      if (role === 'owner') {
+        const row = document.createElement('div'); row.className = 'btn-row';
+        const eb = document.createElement('button'); eb.type = 'button'; eb.textContent = tr('change');
+        eb.onclick = () => {
           editing = { ...i };
           $('iname').value = i.name; $('iprice').value = i.price; $('iqty').value = i.qty; $('imin').value = i.min;
-          formTitle = 'edit'; $('ftitle').textContent = tr(formTitle); $('icancel').hidden = false; $('item').scrollIntoView();
-        }),
-        button(tr(askDel === i.id ? 'sure' : 'del'), async () => {
-          if (askDel !== i.id) { askDel = i.id; render(); return; }
+          $('ftitle').textContent = tr('edit'); $('icancel').hidden = false; $('item').scrollIntoView();
+        };
+        const db_btn = document.createElement('button'); db_btn.type = 'button'; db_btn.className = 'btn-del';
+        db_btn.textContent = tr(askDel === i.id ? 'sure' : 'del');
+        db_btn.onclick = async () => {
+          if (askDel !== i.id) { askDel = i.id; renderStock(); return; }
           askDel = null;
-          try { await F.deleteDoc(F.doc(db, 'products', i.id)); if (editing?.id === i.id) reset(); say('deleted'); }
+          try { await F.deleteDoc(F.doc(db, 'products', i.id)); say('deleted'); }
           catch (err) { say('delFail', err.code); }
-        }));
+        };
+        row.append(eb, db_btn);
+        card.appendChild(row);
+      }
       return card;
     }));
-    if (!shown.length) $('list').append(make('p', tr(items.length ? 'none' : 'empty')));
   }
-  $('find').oninput = render;
-  redraw = () => { if (role) render(); };
+  $('find').oninput = renderStock;
 
+  // नई बिक्री सबमिट करना (Atomic Transaction - ताकि स्टॉक सुरक्षित रहे)
+  $('saleForm').onsubmit = async e => {
+    e.preventDefault();
+    const pid = $('saleItem').value;
+    const qty = Number($('saleQty').value);
+    const pay = $('payMode').value;
+    const cName = $('cName').value.trim();
+    const cPhone = $('cPhone').value.trim();
+
+    if (!pid) return;
+    if (pay === 'udhaar' && !cName) return say('needCustomer');
+
+    $('saleSave').disabled = true;
+    say('saving');
+
+    try {
+      const saleId = F.doc(F.collection(db, 'sales')).id;
+      await F.runTransaction(db, async t => {
+        const pRef = F.doc(db, 'products', pid);
+        const pSnap = await t.get(pRef);
+        if (!pSnap.exists()) throw new Error('not-found');
+        const pData = pSnap.data();
+
+        if (pData.qty < qty) throw new Error('out-of-stock');
+
+        const newQty = pData.qty - qty;
+        const total = Number((pData.price * qty).toFixed(2));
+
+        // 1. स्टॉक अपडेट
+        t.update(pRef, {
+          qty: newQty,
+          lastSaleId: saleId
+        });
+
+        // 2. बिक्री का रिकॉर्ड
+        const sRef = F.doc(db, 'sales', saleId);
+        t.set(sRef, {
+          productId: pid,
+          productName: pData.name,
+          qty: qty,
+          price: pData.price,
+          total: total,
+          payment: pay,
+          customerName: cName,
+          customerPhone: cPhone,
+          staffId: auth.currentUser.uid,
+          createdAt: F.serverTimestamp()
+        });
+      });
+
+      say('saleSuccess');
+      $('saleQty').value = 1;
+      $('cName').value = '';
+      $('cPhone').value = '';
+    } catch (err) {
+      if (err.message === 'out-of-stock') say('outOfStock');
+      else say('saveFail', err.code || err.message);
+    }
+    $('saleSave').disabled = false;
+  };
+
+  // नया सामान जोड़ना / बदलना
   $('item').onsubmit = async e => {
     e.preventDefault();
     const v = { name: $('iname').value.trim(), price: Number($('iprice').value), qty: Number($('iqty').value), min: Number($('imin').value) };
     const old = editing;
     if (!v.name) return say('needName');
-    if (items.some(i => i.id !== old?.id && String(i.name).toLowerCase() === v.name.toLowerCase())) return say('dup');
     $('isave').disabled = true; say('saving');
     try {
-      if (old) await F.runTransaction(db, async t => {
-        const ref = F.doc(db, 'products', old.id), now = await t.get(ref);
-        if (!now.exists() || now.data().qty !== old.qty) throw { code: 'stock-changed' };
-        t.update(ref, v);
-      });
-      else await F.addDoc(F.collection(db, 'products'), v);
-      reset(); say('saved');
-    } catch (err) {
-      if (err.code === 'stock-changed') say('changed'); else say('saveFail', err.code);
-    }
+      if (old) {
+        await F.updateDoc(F.doc(db, 'products', old.id), v);
+      } else {
+        await F.addDoc(F.collection(db, 'products'), v);
+      }
+      editing = null; $('item').reset(); $('icancel').hidden = true;
+      $('ftitle').textContent = tr('add'); say('saved');
+    } catch (err) { say('saveFail', err.code); }
     $('isave').disabled = false;
   };
+  $('icancel').onclick = () => { editing = null; $('item').reset(); $('icancel').hidden = true; $('ftitle').textContent = tr('add'); };
 
-  function openShop(r) {
-    role = r;
-    $('shop').hidden = false;
-    $('item').hidden = r !== 'owner';
-    say('stockLoading');
-    let first = true;
-    stop = F.onSnapshot(F.collection(db, 'products'), snap => {
-      items = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  B.onAuthStateChanged(auth, async user => {
+    if (!user) { $('login').hidden = false; $('shop').hidden = true; $('out').hidden = true; msg(''); return; }
+    $('login').hidden = true; $('out').hidden = false;
+    msg('checking');
+    try {
+      const snap = await F.getDoc(F.doc(db, 'users', user.uid));
+      const d = snap.data();
+      if (!d || d.active !== true) { msg('denied'); return; }
+      role = d.role;
+      $('shop').hidden = false;
+      $('item').hidden = role !== 'owner';
+      msg('');
+      
+      stop = F.onSnapshot(F.collection(db, 'products'), snap => {
+        items = snap.docs.map(doc => ({ ...doc.data(), id: doc.id })).sort((a,b) => a.name.localeCompare(b.name));
+        renderSaleDropdown();
+        renderStock();
+      });
+    } catch (err) { msg('denied'); }
+  });
+} catch(e) { msg('loginFail'); }
+</script>
+</body>
+</html>
+name).localeCompare(String(b.name)));
       if (first) { first = false; say(''); }
       render();
     }, err => say('stockFail', err.code));
