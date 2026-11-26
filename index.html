@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>मेरी दुकान</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f3f6f4;color:#142a22;margin:0;padding:24px 16px}
+main{max-width:400px;margin:auto}
+input,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;margin-top:10px;border-radius:8px;border:1px solid #bccdc4}
+button{background:#0b7a53;color:#fff;border:0;font-weight:700}
+#msg{font-weight:600;white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+<h1>मेरी दुकान</h1>
+<form id="login">
+  <input id="email" type="email" placeholder="ईमेल" autocomplete="username" required>
+  <input id="pass" type="password" placeholder="पासवर्ड" autocomplete="current-password" required>
+  <button id="go" disabled>लॉगिन करें</button>
+</form>
+<p id="msg" role="status">ऐप लोड हो रहा है…</p>
+<button id="out" hidden>लॉगआउट</button>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+try {
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [A, B, F] = await Promise.all(['app','auth','firestore'].map(n => import(base + 'firebase-' + n + '.js')));
+  const app = A.initializeApp({
+    apiKey: "AIzaSyCAxgxEP3FXGXTlYAdR5wBLpttAfNfCGek",
+    authDomain: "meri-dukaan-5ea92.firebaseapp.com",
+    projectId: "meri-dukaan-5ea92",
+    storageBucket: "meri-dukaan-5ea92.firebasestorage.app",
+    messagingSenderId: "837338542003",
+    appId: "1:837338542003:web:27183d1e9f5f57424625c6"
+  });
+  const auth = B.getAuth(app), db = F.getFirestore(app);
+  $('go').disabled = false;
+  $('msg').textContent = '';
+
+  $('login').onsubmit = async e => {
+    e.preventDefault();
+    $('msg').textContent = 'लॉगिन हो रहा है…';
+    try {
+      await B.signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
+      $('pass').value = '';
+    } catch (err) {
+      $('msg').textContent = 'लॉगिन नहीं हुआ। ईमेल, पासवर्ड और इंटरनेट जाँचिए।\n(' + err.code + ')';
+    }
+  };
+  $('out').onclick = () => B.signOut(auth);
+
+  B.onAuthStateChanged(auth, async user => {
+    $('login').hidden = !!user;
+    $('out').hidden = !user;
+    if (!user) { $('msg').textContent = ''; return; }
+    $('msg').textContent = 'आपकी जानकारी जाँच रहे हैं…';
+    try {
+      const snap = await F.getDoc(F.doc(db, 'users', user.uid));
+      if (auth.currentUser?.uid !== user.uid) return;
+      const d = snap.data();
+      if (!d || d.active !== true || !['owner','staff'].includes(d.role)) {
+        $('msg').textContent = 'इस ID को अनुमति नहीं मिली। Firestore में users वाला रिकॉर्ड जाँचिए।';
+        return;
+      }
+      $('msg').textContent = 'स्वागत है, ' + d.name + '!\n' + (d.role === 'owner' ? 'आप Owner हैं।' : 'आप स्टाफ़ हैं।');
+    } catch (err) {
+      $('msg').textContent = 'जानकारी नहीं मिली। नियम, रिकॉर्ड और इंटरनेट जाँचिए।\n(' + err.code + ')';
+    }
+  });
+} catch (err) {
+  $('msg').textContent = 'ऐप लोड नहीं हुआ। इंटरनेट जाँचकर पेज दोबारा खोलिए।';
+}
+</script>
+</body>
+</html>
