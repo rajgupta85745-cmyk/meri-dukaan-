@@ -9,7 +9,11 @@ body{font-family:system-ui,sans-serif;background:#f3f6f4;color:#142a22;margin:0;
 main{max-width:400px;margin:auto}
 input,button{width:100%;box-sizing:border-box;font:inherit;padding:12px;margin-top:10px;border-radius:8px;border:1px solid #bccdc4}
 button{background:#0b7a53;color:#fff;border:0;font-weight:700}
-#msg{font-weight:600;white-space:pre-line}
+#msg,#smsg{font-weight:600;white-space:pre-line}
+[hidden]{display:none!important}
+.card{background:#fff;border:1px solid #d3dfd8;border-radius:8px;padding:12px;margin-top:10px;overflow-wrap:anywhere}
+.low{color:#a84300}.card button{width:auto;margin-right:8px;padding:8px 16px}
+label{display:block;margin-top:10px}label input{margin-top:2px}
 </style>
 </head>
 <body>
@@ -21,6 +25,21 @@ button{background:#0b7a53;color:#fff;border:0;font-weight:700}
   <button id="go" disabled>लॉगिन करें</button>
 </form>
 <p id="msg" role="status">ऐप लोड हो रहा है…</p>
+<section id="shop" hidden>
+  <p id="smsg" role="status"></p>
+  <form id="item" hidden>
+    <h2 id="ftitle">नया सामान जोड़ें</h2>
+    <label>सामान का नाम<input id="iname" maxlength="60" required></label>
+    <label>बेचने का भाव (₹)<input id="iprice" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+    <label>स्टॉक (पूरे नग)<input id="iqty" type="number" min="0" step="1" inputmode="numeric" required></label>
+    <label>कम स्टॉक की चेतावनी<input id="imin" type="number" min="0" step="1" inputmode="numeric" value="5" required></label>
+    <button id="isave">सेव करें</button>
+    <button type="button" id="icancel" hidden>रद्द करें</button>
+  </form>
+  <h2>स्टॉक</h2>
+  <input id="find" placeholder="सामान खोजें">
+  <div id="list"></div>
+</section>
 <button id="out" hidden>लॉगआउट</button>
 </main>
 <script type="module">
@@ -52,7 +71,79 @@ try {
   };
   $('out').onclick = () => B.signOut(auth);
 
+  let items = [], stop = null, role = '', editing = null, askDel = null;
+  const say = t => $('smsg').textContent = t;
+  const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+  const button = (text, fn) => { const b = make('button', text); b.type = 'button'; b.onclick = fn; return b; };
+  const reset = () => { editing = null; $('item').reset(); $('ftitle').textContent = 'नया सामान जोड़ें'; $('icancel').hidden = true; };
+  $('icancel').onclick = reset;
+
+  function render() {
+    const q = $('find').value.trim().toLowerCase();
+    const shown = items.filter(i => String(i.name).toLowerCase().includes(q));
+    $('list').replaceChildren(...shown.map(i => {
+      const card = make('div', '', 'card');
+      card.append(make('strong', i.name),
+        make('div', 'भाव: ₹' + i.price + ' · बचा: ' + i.qty + (i.qty <= i.min ? ' · कम स्टॉक' : ''), i.qty <= i.min ? 'low' : ''));
+      if (role === 'owner') card.append(
+        button('बदलें', () => {
+          editing = { ...i };
+          $('iname').value = i.name; $('iprice').value = i.price; $('iqty').value = i.qty; $('imin').value = i.min;
+          $('ftitle').textContent = 'सामान बदलें'; $('icancel').hidden = false; $('item').scrollIntoView();
+        }),
+        button(askDel === i.id ? 'पक्का हटाएँ?' : 'हटाएँ', async () => {
+          if (askDel !== i.id) { askDel = i.id; render(); return; }
+          askDel = null;
+          try { await F.deleteDoc(F.doc(db, 'products', i.id)); if (editing?.id === i.id) reset(); say('सामान हट गया।'); }
+          catch (err) { say('हटा नहीं पाए। (' + err.code + ')'); }
+        }));
+      return card;
+    }));
+    if (!shown.length) $('list').append(make('p', items.length ? 'ऐसा कोई सामान नहीं मिला।' : 'सूची में अभी कोई सामान नहीं है।'));
+  }
+  $('find').oninput = render;
+
+  $('item').onsubmit = async e => {
+    e.preventDefault();
+    const v = { name: $('iname').value.trim(), price: Number($('iprice').value), qty: Number($('iqty').value), min: Number($('imin').value) };
+    const old = editing;
+    if (!v.name) return say('सामान का नाम लिखिए।');
+    if (items.some(i => i.id !== old?.id && String(i.name).toLowerCase() === v.name.toLowerCase())) return say('यह सामान पहले से है। सूची में "बदलें" दबाइए।');
+    $('isave').disabled = true; say('सेव हो रहा है…');
+    try {
+      if (old) await F.runTransaction(db, async t => {
+        const ref = F.doc(db, 'products', old.id), now = await t.get(ref);
+        if (!now.exists() || now.data().qty !== old.qty) throw { code: 'stock-changed' };
+        t.update(ref, v);
+      });
+      else await F.addDoc(F.collection(db, 'products'), v);
+      reset(); say('सेव हो गया ✅');
+    } catch (err) {
+      say(err.code === 'stock-changed' ? 'इस बीच स्टॉक बदल गया है। रद्द करके दोबारा "बदलें" दबाइए।' : 'सेव नहीं हुआ। (' + err.code + ')');
+    }
+    $('isave').disabled = false;
+  };
+
+  function openShop(r) {
+    role = r;
+    $('shop').hidden = false;
+    $('item').hidden = r !== 'owner';
+    say('स्टॉक लोड हो रहा है…');
+    let first = true;
+    stop = F.onSnapshot(F.collection(db, 'products'), snap => {
+      items = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      if (first) { first = false; say(''); }
+      render();
+    }, err => say('स्टॉक लोड नहीं हुआ। (' + err.code + ')'));
+  }
+  function closeShop() {
+    if (stop) stop();
+    stop = null; items = []; role = ''; askDel = null;
+    reset(); $('find').value = ''; $('list').replaceChildren(); say(''); $('shop').hidden = true;
+  }
+
   B.onAuthStateChanged(auth, async user => {
+    closeShop();
     $('login').hidden = !!user;
     $('out').hidden = !user;
     if (!user) { $('msg').textContent = ''; return; }
@@ -66,6 +157,7 @@ try {
         return;
       }
       $('msg').textContent = 'स्वागत है, ' + d.name + '!\n' + (d.role === 'owner' ? 'आप Owner हैं।' : 'आप स्टाफ़ हैं।');
+      openShop(d.role);
     } catch (err) {
       $('msg').textContent = 'जानकारी नहीं मिली। नियम, रिकॉर्ड और इंटरनेट जाँचिए।\n(' + err.code + ')';
     }
